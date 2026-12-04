@@ -55,9 +55,9 @@ services:
       retries: 30
       start_period: 60s
 
-  ${hash} 任务调度中心。沿用脚手架 2.4.1 与匹配 SQL。
+  ${hash} 任务调度中心。与生产环境统一使用 3.3.0 和同一份初始化 SQL。
   xxl-job-admin:
-    image: xuxueli/xxl-job-admin:2.4.1
+    image: xuxueli/xxl-job-admin:3.3.0
     container_name: xxl-job-admin
     restart: unless-stopped
     ports:

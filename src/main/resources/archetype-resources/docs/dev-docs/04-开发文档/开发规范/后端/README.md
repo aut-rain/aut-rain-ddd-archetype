@@ -2,7 +2,7 @@
 #set( $hash = '#' )
 ${hash} 后端开发规范
 
-版本：v1.0；更新：2026-11-02。适用于本脚手架生成的 Java 工程。
+版本：v1.0；更新：2026-12-04。适用于本脚手架生成的 Java 工程。
 
 本文定义通用技术规则。具体业务模型、状态机、日期关系及登录授权由项目设计确定，不要求所有接口和页面在数据库登记。可选架构的专属约束应记录到架构文档，不作为所有生成项目的默认要求。
 
@@ -28,6 +28,33 @@ ${hash}${hash} 2. 模块和模型边界
 目录采用 DDD 分层：domain/<领域>/model/{aggregate,entity,valobj}、service、repository、adapter；infrastructure/persistent/{dao,po,repository}、gateway/{api,dto,adapter}、redis；trigger/{http,rpc,listener,job}。示例 xxx/yyy 改为实际领域名，package-info.java 保留包职责，不增加无行为的占位类。
 
 ${hash}${hash} 3. Java 编码与配置
+
+Java 代码禁止使用 `var` 推断类型，局部变量、循环变量及 Lambda 参数均须遵守；变量声明使用明确的类型。
+
+方法名、参数名、成员变量名、局部变量名必须使用小驼峰形式（lowerCamelCase），例如 `findOrderById`、`orderId`、`orderRepository`、`pendingOrderList`。类、接口、枚举及 record 类型名使用大驼峰形式（UpperCamelCase）；常量使用全大写字母和下划线，例如 `MAX_RETRY_COUNT`。
+
+任何自定义编程元素命名时，都应尽量使用完整的单词组合表达其含义，达到代码自解释的目标。杜绝不规范的缩写，避免望文不知意；例如使用 `orderRepository`、`customerName`、`calculateTotalAmount`，不使用 `ordRepo`、`custNm`、`calcAmt`。通用技术缩写须保持含义明确、形式一致，不自行创造缩写。
+
+所有控制流语句的语句体必须使用花括号 `{}`，即使只有一条语句也不能省略，包括 `if`、`else`、`for`、增强 `for`、`while` 和 `do-while`。`else if` 按标准结构书写，每个条件分支的语句体均须使用花括号。
+
+正例：
+
+```java
+List<Order> pendingOrderList = orderRepository.findPendingOrders();
+for (Order pendingOrder : pendingOrderList) {
+    if (pendingOrder.isExpired()) {
+        cancelOrder(pendingOrder);
+    }
+}
+```
+
+反例：
+
+```java
+var ordList = orderRepository.findPendingOrders();
+for (var ord : ordList)
+    if (ord.isExpired()) cancelOrder(ord);
+```
 
 使用显式构造方法注入。按对象职责实现构造方法、访问器、equals/hashCode/toString，可采用适用的不可变 record；不要求所有对象都生成 setter。日志显式声明 SLF4J Logger，不使用 @Slf4j。
 
@@ -98,7 +125,7 @@ ${hash}${hash} 9. 验证与交付
 mvn -f app-backend/pom.xml clean package
 ```
 
-提交应同时包含必要实现、迁移、接口说明和测试。评审模块依赖、Lombok 引入、SQL 投影、事务、敏感信息和兼容性；可自动化的检查接入 CI，尚未接入的保持人工检查项。不得擅自启动服务或修改共享环境。
+提交应同时包含必要实现、迁移、接口说明和测试。评审模块依赖、Lombok 引入、`var` 使用、命名语义与驼峰形式、控制流花括号、SQL 投影、事务、敏感信息和兼容性；可自动化的检查接入 CI，尚未接入的保持人工检查项。不得擅自启动服务或修改共享环境。
 
 注释统一遵循[注释规范](../注释/README.md)：覆盖接口契约、核心逻辑、对象属性及文件头。文件格式及第三方署名例外见该规范。
 

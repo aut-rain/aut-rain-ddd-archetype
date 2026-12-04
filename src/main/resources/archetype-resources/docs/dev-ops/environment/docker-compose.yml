@@ -146,7 +146,7 @@ services:
       start_period: 30s
 
   xxl-job-admin:
-    image: xuxueli/xxl-job-admin:2.4.1
+    image: xuxueli/xxl-job-admin:3.3.0
     restart: unless-stopped
     environment:
       SERVER_PORT: "9090"

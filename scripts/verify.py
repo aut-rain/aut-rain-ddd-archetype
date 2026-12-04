@@ -108,7 +108,7 @@ def inspect(project, artifact, database, port, group_id='com.autrain'):
     assert '127.0.0.1:13306/' in config.read_text(encoding='utf-8')
     assert database in config.read_text(encoding='utf-8')
     sql = (project / 'docs/dev-ops/environment/mysql/sql/00-project.sql').read_text(encoding='utf-8')
-    assert f'CREATE DATABASE IF NOT EXISTS `{database}`' in sql
+    assert re.search(rf'CREATE\s+DATABASE\s+IF\s+NOT\s+EXISTS\s+`{database}`', sql, re.I)
     for name in ('docker-compose.yml', 'docker-compose.dev.yml'):
         text = (project / 'docs/dev-ops/environment' / name).read_text(encoding='utf-8')
         assert f'MYSQL_DATABASE: {database}\n' in text
@@ -155,7 +155,7 @@ def check_compose(ops):
                 'nacos': 'nacos/nacos-server:v3.0.3',
                 'rocketmq-namesrv': 'apache/rocketmq:5.1.0',
                 'rocketmq-broker': 'apache/rocketmq:5.1.0',
-                'xxl-job-admin': 'xuxueli/xxl-job-admin:2.4.1'}
+                'xxl-job-admin': 'xuxueli/xxl-job-admin:3.3.0'}
     assert set(prod['services']) == expected | {'app', 'nginx'}
     assert set(prod['networks']) == {'autrain-network'}
     assert prod['networks']['autrain-network']['driver'] == 'bridge'
@@ -214,11 +214,13 @@ def check_compose(ops):
     assert mounts[0]['read_only']
     for filename, database in (('nacos.sql', 'nacos_config'), ('xxl-job.sql', 'xxl_job')):
         sql = (ops / 'environment/mysql/sql' / filename).read_text(encoding='utf-8')
-        assert f'CREATE DATABASE IF NOT EXISTS `{database}`' in sql
-        assert sql.index(f'USE `{database}`;') < sql.index('CREATE TABLE')
+        assert re.search(rf'CREATE\s+DATABASE\s+IF\s+NOT\s+EXISTS\s+`{database}`', sql, re.I)
+        assert re.search(rf'USE\s+`{database}`\s*;', sql, re.I).start() < re.search(r'CREATE\s+TABLE', sql, re.I).start()
         assert '$' not in sql, 'Initialization SQL must not depend on shell expansion'
     xxl_sql = (ops / 'environment/mysql/sql/xxl-job.sql').read_text(encoding='utf-8')
-    assert "VALUES ('admin', 'e10adc3949ba59abbe56e057f20f883e', 1, NULL)" in xxl_sql
+    assert "VALUES (1, 'admin', '8d969eef6ecad3c29a3a629280e686cf0c3f5d5a86aff3ca12020c923adc6c92', 1, NULL)" in xxl_sql
+    assert re.search(r'`password`\s+varchar\(100\)', xxl_sql, re.I)
+    assert re.search(r'`token`\s+varchar\(100\)', xxl_sql, re.I)
     mysql_env = prod['services']['mysql']['environment']
     assert mysql_env['MYSQL_ROOT_HOST'] == '%'
     assert nacos['environment']['MYSQL_SERVICE_USER'] == 'root'
@@ -228,7 +230,7 @@ def check_compose(ops):
     assert xxl_env['SPRING_DATASOURCE_PASSWORD'] == mysql_env['MYSQL_ROOT_PASSWORD']
     dev_file = ops / 'environment/docker-compose.dev.yml'
     if dev_file.exists():
-        # Development is standalone: it must not inherit production image tags or volumes.
+        # Development is standalone: credentials and volumes remain isolated from production.
         dev_prefix = prefix[:-2] + ['-f', str(dev_file.resolve())]
         dev_env = {key: value for key, value in env.items()
                    if key not in keys and key not in ('NACOS_AUTH_TOKEN', 'BROKER_ADVERTISE_HOST',
@@ -263,7 +265,7 @@ def check_compose(ops):
                     'nacos': 'nacos/nacos-server:v3.0.3',
                     'rocketmq-namesrv': 'apache/rocketmq:5.1.0',
                     'rocketmq-broker': 'apache/rocketmq:5.1.0',
-                    'xxl-job-admin': 'xuxueli/xxl-job-admin:2.4.1',
+                    'xxl-job-admin': 'xuxueli/xxl-job-admin:3.3.0',
                     'phpmyadmin': 'phpmyadmin:5.2.1',
                     'redis-admin': 'spryker/redis-commander:0.8.0',
                     'rocketmq-dashboard': 'apacherocketmq/rocketmq-dashboard:1.0.0'}

@@ -6,7 +6,7 @@
 ${hash} 中间件初始化 SQL
 - 00-project.sql：创建当前项目业务库 ${databaseName}，使用 IF NOT EXISTS，可重复执行；不创建业务表。默认库名取 artifactId 并将连字符转为下划线，生成时可通过 databaseName 覆盖。
 - nacos.sql 来源：https://github.com/alibaba/nacos/blob/3.0.3/distribution/conf/mysql-schema.sql ，保留 Apache 许可证头。
-- xxl-job.sql 来源：https://github.com/xuxueli/xxl-job/blob/2.4.1/doc/db/tables_xxl_job.sql ，保留上游版权说明，补齐建库与 USE，保留 admin / 123456 默认管理员，不包含示例执行器和任务。
+- xxl-job.sql 来源：https://github.com/xuxueli/xxl-job/blob/3.3.0/doc/db/tables_xxl_job.sql ，保留上游版权说明，补齐建库与 USE，保留 admin / 123456 默认管理员，不包含示例执行器和任务。
 - 不复制参考项目的业务分库、历史数据或账号；两套 SQL 均不含物理外键。
 
 生产将 mysql/sql 目录直接挂载到 /docker-entrypoint-initdb.d；开发将 00-project.sql 和 xxl-job.sql 挂载到该初始化目录，Nacos 3 使用独立 Derby 数据卷。SQL 自带 CREATE DATABASE 和 USE，避免表落入业务库。MySQL 官方入口仅在空数据卷首次启动时执行，Windows 无需运行 Shell 脚本。XXL-Job 管理员初始密码为 123456，首次登录后在控制台修改。升级镜像须审核并手动应用对应上游升级 SQL，替换初始化文件不会升级已有数据库。业务 Flyway 仅管理 ${databaseName}。

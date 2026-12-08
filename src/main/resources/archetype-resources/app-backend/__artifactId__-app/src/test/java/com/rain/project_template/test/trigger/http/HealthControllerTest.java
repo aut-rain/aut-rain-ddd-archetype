@@ -5,12 +5,12 @@
  * author: zzy
  * created: 2026-10-19
  */
-package com.rain.${artifactId.replace('-', '_')}.test.trigger.http;
+package __javaPackage__.test.trigger.http;
 
-import com.rain.${artifactId.replace('-', '_')}.trigger.http.ApiExceptionHandler;
-import com.rain.${artifactId.replace('-', '_')}.trigger.http.HealthController;
-import com.rain.${artifactId.replace('-', '_')}.types.common.Constants.ResponseCode;
-import com.rain.${artifactId.replace('-', '_')}.types.exception.BusinessException;
+import __javaPackage__.trigger.http.ApiExceptionHandler;
+import __javaPackage__.trigger.http.HealthController;
+import __javaPackage__.types.common.Constants.ResponseCode;
+import __javaPackage__.types.exception.BusinessException;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.test.web.servlet.MockMvc;

@@ -5,11 +5,11 @@
  * author: zzy
  * created: 2026-10-19
  */
-package com.rain.${artifactId.replace('-', '_')}.trigger.http;
+package __javaPackage__.trigger.http;
 
-import com.rain.${artifactId.replace('-', '_')}.types.common.Constants.ResponseCode;
-import com.rain.${artifactId.replace('-', '_')}.types.exception.BusinessException;
-import com.rain.${artifactId.replace('-', '_')}.types.model.ApiResponse;
+import __javaPackage__.types.common.Constants.ResponseCode;
+import __javaPackage__.types.exception.BusinessException;
+import __javaPackage__.types.model.ApiResponse;
 import org.springframework.http.ResponseEntity;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.ExceptionHandler;

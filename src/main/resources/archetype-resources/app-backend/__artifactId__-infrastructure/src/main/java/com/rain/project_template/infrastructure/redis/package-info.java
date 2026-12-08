@@ -5,4 +5,4 @@
  * author: zzy
  * created: 2026-10-19
  */
-package com.rain.${artifactId.replace('-', '_')}.infrastructure.redis;
+package __javaPackage__.infrastructure.redis;

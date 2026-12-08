@@ -26,8 +26,8 @@ def tool(name):
     return value
 
 
-def inspect(project, artifact, database, port, group_id='com.autrain'):
-    package = 'com.rain.' + artifact.replace('-', '_')
+def inspect(project, artifact, database, port, group_id='com.autrain', java_package=None):
+    package = java_package or group_id + '.' + artifact.replace('-', '_')
     java_path = 'src/main/java/' + package.replace('.', '/')
     expected = ['app-backend/pom.xml', '.gitignore', '.editorconfig', '.env.example', '.gitattributes',
                 'README.md', 'web/package.json', 'web/pnpm-lock.yaml', 'docs/dev-ops/environment/docker-compose.yml',
@@ -59,6 +59,10 @@ def inspect(project, artifact, database, port, group_id='com.autrain'):
     for module, packages in expected_packages.items():
         for name in packages:
             assert (project / 'app-backend' / (artifact + '-' + module) / java_path / name / 'package-info.java').is_file(), name
+    for java_root in (project / 'app-backend').glob('*/src/*/java'):
+        assert not any(directory.is_dir() and not any(directory.iterdir())
+                       for directory in java_root.rglob('*')), java_root
+        assert not list(java_root.glob('.archetype-package-*')), java_root
     trigger_root = project / 'app-backend' / (artifact + '-trigger') / java_path
     assert (trigger_root / 'trigger/http/HealthController.java').is_file()
     assert (trigger_root / 'trigger/http/ApiExceptionHandler.java').is_file()
@@ -97,7 +101,7 @@ def inspect(project, artifact, database, port, group_id='com.autrain'):
     for profile in ('dev', 'test', 'prod'):
         assert 'port: ${SERVER_PORT:8080}' in (resources / ('application-' + profile + '.yml')).read_text(encoding='utf-8')
     assert '5137' in (project / 'web/vite.config.ts').read_text(encoding='utf-8')
-    check_architecture_boundaries(project, artifact)
+    check_architecture_boundaries(project, artifact, package)
     java = project / 'app-backend' / (artifact + '-app') / java_path / 'Application.java'
     assert 'package ' + package + ';' in java.read_text(encoding='utf-8')
     app_pom = project / 'app-backend' / (artifact + '-app') / 'pom.xml'
@@ -124,6 +128,7 @@ def inspect(project, artifact, database, port, group_id='com.autrain'):
         content = file.read_text(encoding='utf-8')
         assert not re.search(r'\$\{(?:artifactId|package|groupId|projectName|databaseName|httpPort|dollar|hash)\}', content), file
         assert '${artifactId.' not in content, file
+        assert '__javaPackage__' not in content, file
         assert not re.search(r'__(?:artifactId|packageInPathFormat)__', str(file)), file
         assert '192.168.0.196' not in content, file
         if file.suffix == '.py':
@@ -327,7 +332,7 @@ def check_compose(ops):
     print('Compose services, networks, ports, bind paths and build paths passed (no daemon).', flush=True)
 
 
-def check_architecture_boundaries(project, artifact):
+def check_architecture_boundaries(project, artifact, package):
     """Keep module dependencies aligned with the generated DDD package boundaries."""
     source_root = project / 'app-backend'
     # Check Maven dependencies too: source-only checks miss an unused forbidden dependency.
@@ -355,7 +360,6 @@ def check_architecture_boundaries(project, artifact):
         for file in java_root.rglob('*.java'):
             content = file.read_text(encoding='utf-8')
             for suffix in suffixes:
-                package = 'com.rain.' + artifact.replace('-', '_')
                 assert f'import {package}.{suffix}' not in content, f'{module} imports {suffix}: {file}'
 
 
@@ -381,24 +385,35 @@ def main():
              '-Dversion=0.1.0-SNAPSHOT',
              '-DoutputDirectory=' + str(output), '-DinteractiveMode=false']
     for artifact, database, port in [('sample-service', 'sample_data', 5137), ('another-service', 'another_data', 5138)]:
-        explicit = [] if artifact == 'sample-service' else ['-DgroupId=io.example.orders', '-Dpackage=com.rain.another_service']
+        explicit = [] if artifact == 'sample-service' else ['-DgroupId=io.example.orders', '-Dpackage=net.acme.orders']
         run(generate + ['-DartifactId=' + artifact,
              '-DdatabaseName=' + database, '-DhttpPort=' + str(port),
              *explicit], output)
         inspect(output / artifact, artifact, database, port,
-                'com.autrain' if artifact == 'sample-service' else 'io.example.orders')
-    # Reproduce IDEA's literal default expressions and org.example wizard default.
+                'com.autrain' if artifact == 'sample-service' else 'io.example.orders',
+                None if artifact == 'sample-service' else 'net.acme.orders')
+    # Exercise IDEA's plain auto default, custom groups and placeholder ancestor paths.
     for artifact, properties in [
-        ('idea-literal', ['-DgroupId=org.example', "-Dpackage=com.rain.${artifactId.replace('-', '_')}", '-DprojectName=${artifactId}']),
-        ('idea-default', ['-DgroupId=org.example', '-Dpackage=com.rain']),
-        ('bare-package', ['-Dpackage']),
+        ('idea-auto', ['-DgroupId=org.example', '-Dpackage=auto', '-DprojectName=${artifactId}']),
+        ('idea-default', ['-DgroupId=org.example']),
+        ('ancestor-package', ['-Dpackage=com.rain']),
+        ('same-package', ['-Dpackage=com.rain.project_template']),
+        ('nested-package', ['-Dpackage=com.rain.project_template.types']),
         ('project-template', []),
     ]:
         run(generate + ['-DartifactId=' + artifact, *properties], output)
         inspect(output / artifact, artifact, artifact.replace('-', '_'), 80,
-                'org.example' if artifact.startswith('idea-') else 'com.autrain')
+                'org.example' if artifact.startswith('idea-') else 'com.autrain',
+                {'ancestor-package': 'com.rain', 'same-package': 'com.rain.project_template',
+                 'nested-package': 'com.rain.project_template.types'}.get(artifact))
     for artifact, properties, message in [
-        ('class', [], 'artifactId cannot be a Java reserved name'),
+        ('class', [], 'Invalid Java package'),
+        ('bad-package', ['-Dpackage=com.example.bad-name'], 'Invalid Java package'),
+        ('keyword-package', ['-Dpackage=com.class.orders'], 'Invalid Java package'),
+        ('path-package', ['-Dpackage=../outside'], 'Invalid Java package'),
+        ('bad-group', ['-DgroupId=com.bad-group'], 'Invalid Java package'),
+        ('underscore-package', ['-Dpackage=com._.orders'], 'Invalid Java package'),
+        ('literal-package', ["-Dpackage=com.rain.${artifactId.replace('-', '_')}"], 'BUILD FAILURE'),
         ('bad_name', [], 'artifactId must contain 2-40'),
     ]:
         result = subprocess.run(generate + ['-DartifactId=' + artifact, *properties], cwd=output,
@@ -410,7 +425,7 @@ def main():
     from check_app_scripts import check_app_scripts
     check_app_scripts(project)
     run(maven + ['-f', 'app-backend/pom.xml', 'clean', 'package'], project)
-    run(maven + ['-f', 'app-backend/pom.xml', 'clean', 'package'], output / 'idea-literal')
+    run(maven + ['-f', 'app-backend/pom.xml', 'clean', 'package'], output / 'idea-auto')
     run(maven + ['-f', 'app-backend/pom.xml', 'clean', 'package'], output / 'another-service')
     if args.backend_only:
         print('PASSED. Generated examples retained at: ' + str(output))

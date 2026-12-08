@@ -5,4 +5,4 @@
  * author: zzy
  * created: 2026-10-19
  */
-package com.rain.${artifactId.replace('-', '_')}.domain.xxx.adapter;
+package __javaPackage__.domain.xxx.adapter;
